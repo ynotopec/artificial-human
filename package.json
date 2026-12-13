@@ -1,0 +1,14 @@
+{
+  "name": "artificial-human-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Diagram validation tooling for the artificial-human concept repo.",
+  "type": "module",
+  "scripts": {
+    "check": "node tools/check_mermaid.mjs ."
+  },
+  "dependencies": {
+    "jsdom": "22.1.0",
+    "mermaid": "10.9.8"
+  }
+}
