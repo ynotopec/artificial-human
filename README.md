@@ -1,3 +1,11 @@
+# Artificial human
+
+Concept d'architecture pour une simulation d'« humain artificiel » : boucles de
+survie, de cognition et de mémoire, autour d'un objectif racine « SURVIVE /
+PERSIST ». Ce repo est d'abord un **document de conception** ; un squelette
+exécutable et testé de la boucle de survie est fourni dans `simulation.py`
+(voir [Squelette exécutable](#squelette-ex%C3%A9cutable-poc) plus bas).
+
 ```mermaid
 flowchart TB
   %% GitHub renders this Mermaid as-is.
@@ -113,8 +121,6 @@ flowchart TB
 * **Boucle longue (mémoire / apprentissage)** : consolidation/oubli, mise à jour des connaissances et ajustement des politiques.
 * **Aléatoire réel** : injecte des bifurcations (pannes, bruit, surprises) rendant l’histoire de l’agent **non rejouable** et donc “singulière”.
 
-Si tu veux, je peux fournir une variante “architecture déployée” (microservices: runtime, mémoire, policy, tool-router, audit) ou une variante “formelle” (MDP/POMDP + fonction de valeur + contraintes de sûreté).
-
 ---
 
 ## Variante “architecture déployée” (microservices)
@@ -185,6 +191,24 @@ flowchart LR
 * **Contraintes** : sûreté hard (non-violation) + budgets (soft).
 
 ---
+
+## Squelette exécutable (POC)
+
+`simulation.py` implémente la boucle courte décrite ci-dessus — état vital →
+estimation du risque → protection homéostatique → action — de façon
+déterministe (seedée) et sans dépendance externe. Le planificateur (stub
+règle-based, pas un LLM) et la mémoire (stub épisodique) sont volontairement
+minimalistes : le but est de donner un runtime testable sur lequel itérer,
+pas une simulation complète.
+
+```bash
+python3 simulation.py                              # démo déterministe (JSON)
+python3 -m unittest discover -s tests -t . -v      # tests
+```
+
+La CI (`.github/workflows/ci.yml`) exécute ces tests et valide que les
+diagrammes Mermaid du README et de `index.html` parsent toujours avec la
+version épinglée (mermaid 10.9.8).
 
 ## Interface web de test
 
