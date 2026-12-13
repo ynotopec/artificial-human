@@ -68,7 +68,7 @@ class World:
         }
         name = self.rng.choice(list(stressors))
         attr, damage = stressors[name]
-        setattr(state, attr, _clamp(getattr(state, attr) - damage))
+        setattr(state, attr, _clamp(round(getattr(state, attr) - damage, 12)))
         return name
 
 
@@ -80,25 +80,22 @@ class ProtectionLog:
 
 
 def estimate_risk(state: VitalState) -> float:
-    """Risk = how far the vitals sit below the safe level, averaged."""
-    gaps = [max(0.0, SAFE_LEVEL - getattr(state, k)) for k in state.as_dict()]
-    return _clamp(sum(gaps) / len(gaps) / SAFE_LEVEL)
+    """Use the largest relative shortfall so a critical vital cannot be averaged away."""
+    lowest = min(state.as_dict().values())
+    return _clamp((SAFE_LEVEL - lowest) / SAFE_LEVEL)
 
 
 def protect(state: VitalState, log: ProtectionLog) -> None:
-    """Homeostasis: restore any vital below ``SAFE_LEVEL``, spending budget.
-
-    Deterministic corrective policy (a stand-in for the README's isolation /
-    rate-limit / redundancy / rollback controls). If the budget is exhausted,
-    protection degrades gracefully instead of failing open.
-    """
-    for key in state.as_dict():
-        value = getattr(state, key)
-        if value < SAFE_LEVEL and key != "budget":
-            setattr(state, key, _clamp(value + RESTORE_RATE * (1.0 - value)))
-            log.actions.append(f"restore:{key}")
-    if state.budget > 0.0 and log.actions:
-        state.budget = _clamp(state.budget - PROTECTION_COST)
+    """Restore the weakest vitals first, paying the full cost of each action."""
+    vitals = state.as_dict()
+    del vitals["budget"]
+    for key, value in sorted(vitals.items(), key=lambda item: item[1]):
+        if value >= SAFE_LEVEL or state.budget < PROTECTION_COST:
+            break
+        # Avoid losing the last affordable action to floating-point drift.
+        state.budget = round(state.budget - PROTECTION_COST, 12)
+        setattr(state, key, _clamp(value + RESTORE_RATE * (1.0 - value)))
+        log.actions.append(f"restore:{key}")
 
 
 class PolicyPlanner:

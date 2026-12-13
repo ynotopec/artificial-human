@@ -201,6 +201,12 @@ règle-based, pas un LLM) et la mémoire (stub épisodique) sont volontairement
 minimalistes : le but est de donner un runtime testable sur lequel itérer,
 pas une simulation complète.
 
+Le risque est calculé avant protection à partir de la variable la plus basse,
+budget compris. À 0,25 ou moins, le planificateur choisit `conservative`.
+Chaque restauration coûte 0,05 et cible en priorité la variable la plus
+dégradée. Le budget ne se régénère pas. Sous 0,05, les restaurations cessent.
+La décision du planificateur est enregistrée sans effet sur le monde simulé.
+
 ```bash
 python3 simulation.py                              # démo déterministe (JSON)
 python3 -m unittest discover -s tests -t . -v      # tests

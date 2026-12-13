@@ -47,13 +47,43 @@ class TestRiskAndProtection(unittest.TestCase):
         sim.protect(state, sim.ProtectionLog())
         self.assertLess(state.budget, before)
 
-    def test_protection_degrades_when_budget_exhausted(self):
-        state = sim.VitalState(memory_integrity=0.2, budget=0.0)
+    def test_insufficient_budget_blocks_restoration(self):
+        for budget in (0.0, sim.PROTECTION_COST / 2):
+            with self.subTest(budget=budget):
+                state = sim.VitalState(memory_integrity=0.2, budget=budget)
+                log = sim.ProtectionLog()
+                sim.protect(state, log)
+                self.assertEqual(state.memory_integrity, 0.2)
+                self.assertEqual(state.budget, budget)
+                self.assertEqual(log.actions, [])
+
+    def test_each_restoration_costs_one_unit_and_weakest_go_first(self):
+        state = sim.VitalState(uptime=0.4, access=0.1, reputation=0.2,
+                               budget=2 * sim.PROTECTION_COST)
         log = sim.ProtectionLog()
         sim.protect(state, log)
-        # Vital still restored, but no extra budget drained (never negative).
-        self.assertGreater(state.memory_integrity, 0.2)
+        self.assertEqual(log.actions, ["restore:access", "restore:reputation"])
+        self.assertEqual(state.uptime, 0.4)
         self.assertEqual(state.budget, 0.0)
+
+    def test_single_critical_vital_triggers_conservative_policy(self):
+        risk = sim.estimate_risk(sim.VitalState(access=0.25))
+        self.assertEqual(risk, 0.5)
+        self.assertEqual(sim.PolicyPlanner().act(risk), "conservative")
+
+
+class TestSurvivalLoop(unittest.TestCase):
+    def test_both_policies_are_reachable(self):
+        history = sim.run(seed=42, ticks=100)["history"]
+        self.assertEqual({row["action"] for row in history}, {"explore", "conservative"})
+
+    def test_no_recovery_after_budget_exhaustion(self):
+        history = sim.run(seed=42, ticks=100)["history"]
+        depleted = [row["vitals"] for row in history if row["vitals"]["budget"] == 0]
+        self.assertGreater(len(depleted), 1)
+        for previous, current in zip(depleted, depleted[1:]):
+            for key in previous:
+                self.assertLessEqual(current[key], previous[key], key)
 
 
 class TestPlannerStub(unittest.TestCase):
